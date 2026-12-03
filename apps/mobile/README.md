@@ -18,6 +18,14 @@ flutter run --dart-define=FIREBASE_ANDROID_APP_ID=1:PROJECT_NUMBER:android:APP_I
 Jangan berikan `API_URL` saat memakai Firebase; jika ada, aplikasi akan
 mengirim permintaan login ke API, bukan Firebase.
 
+## Pengingat di Android
+
+Setelah login di Android, izinkan notifikasi saat diminta. Aplikasi mengirim
+pengingat jadwal kuliah 15 menit sebelum kelas dimulai dan pengingat deadline
+tugas sehari sebelumnya pukul 18.00. Pengingat diperbarui saat jadwal atau tugas
+ditambah, diubah, dihapus, atau tugas ditandai selesai. Jika izin ditolak,
+aktifkan notifikasi AppStudyMate melalui pengaturan Android.
+
 ## Menjalankan
 
 Untuk memakai REST API:

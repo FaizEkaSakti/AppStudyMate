@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,6 +15,8 @@ import 'error_message.dart';
 import 'profile_form.dart';
 import 'profile_repository.dart';
 import 'profile_validation.dart';
+import 'notification_service.dart';
+import 'schedule_visibility.dart';
 import 'theme/app_theme.dart';
 
 const apiUrl = String.fromEnvironment('API_URL');
@@ -482,6 +485,30 @@ class ApiClient {
   }
 }
 
+Future<void> _syncNotifications(
+  ApiClient client, {
+  bool requestPermission = false,
+}) async {
+  try {
+    if (!await initializeLocalNotifications()) return;
+    if (requestPermission) await requestLocalNotificationPermission();
+    final tasks = (await client.list('/tasks')).cast<Map<String, dynamic>>();
+    final schedules =
+        (await client.list('/schedules')).cast<Map<String, dynamic>>();
+    await syncLocalNotifications(tasks: tasks, schedules: schedules);
+  } on Exception catch (error, stackTrace) {
+    AppLogger.error('notification_sync_failed', error, stackTrace);
+  }
+}
+
+Future<void> _clearNotifications() async {
+  try {
+    await cancelLocalNotifications();
+  } on Exception catch (error, stackTrace) {
+    AppLogger.error('notification_clear_failed', error, stackTrace);
+  }
+}
+
 class SessionGate extends StatefulWidget {
   const SessionGate({super.key});
 
@@ -544,6 +571,9 @@ class _SessionGateState extends State<SessionGate> {
       startupError = formatErrorMessage(exception);
     }
     if (mounted) setState(() => loading = false);
+    if (user != null) {
+      unawaited(_syncNotifications(client, requestPermission: true));
+    }
   }
 
   Future<void> login(String email, String password, bool register, String name,
@@ -564,6 +594,7 @@ class _SessionGateState extends State<SessionGate> {
     AppLogger.info('authentication_succeeded',
         context: {'action': register ? 'register' : 'login'});
     if (mounted) setState(() {});
+    unawaited(_syncNotifications(client, requestPermission: true));
   }
 
   @override
@@ -623,6 +654,7 @@ class _SessionGateState extends State<SessionGate> {
             await preferences.remove('local_user');
             client.localUser = null;
           }
+          await _clearNotifications();
           client.token = null;
           if (mounted) setState(() => user = null);
         });
@@ -1558,11 +1590,23 @@ class DataList extends StatefulWidget {
 class _DataListState extends State<DataList> {
   late Future<List<dynamic>> future;
   bool actionInProgress = false;
+  Timer? _scheduleRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    if (widget.type == 'schedules') {
+      _scheduleRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scheduleRefreshTimer?.cancel();
+    super.dispose();
   }
 
   void _reload() {
@@ -1586,6 +1630,9 @@ class _DataListState extends State<DataList> {
     if (mounted) {
       setState(_reload);
       _showMessage(successMessage);
+      if (widget.type == 'tasks' || widget.type == 'schedules') {
+        unawaited(_syncNotifications(widget.client));
+      }
     }
   }
 
@@ -1598,6 +1645,14 @@ class _DataListState extends State<DataList> {
     await _performAction(
       () => widget.client.saveItem(widget.type, result, isNew: item == null),
       '${_typeLabel()} berhasil ${item == null ? 'ditambahkan' : 'diperbarui'}.',
+    );
+  }
+
+  Future<void> _completeTask(Map<String, dynamic> item) async {
+    final completedTask = Map<String, dynamic>.from(item)..['Status'] = 'DONE';
+    await _performAction(
+      () => widget.client.saveItem('tasks', completedTask),
+      'Tugas berhasil diselesaikan.',
     );
   }
 
@@ -1958,7 +2013,10 @@ class _DataListState extends State<DataList> {
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: FilledButton.icon(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      if (isTask) unawaited(_completeTask(item));
+                    },
                     icon: const Icon(Icons.check, size: 18),
                     label: const Text('Selesai'),
                   ),
@@ -2011,7 +2069,16 @@ class _DataListState extends State<DataList> {
             ),
           );
         }
-        final items = snapshot.data ?? [];
+        final loadedItems = snapshot.data ?? [];
+        final now = DateTime.now();
+        final items = loadedItems
+            .cast<Map<String, dynamic>>()
+            .where((item) => switch (widget.type) {
+                  'schedules' => isScheduleVisible(item, now),
+                  'tasks' => item['Status'] != 'DONE',
+                  _ => true,
+                })
+            .toList();
         return Stack(children: [
           ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
@@ -2023,7 +2090,7 @@ class _DataListState extends State<DataList> {
                           child: Text('Belum ada data',
                               style: TextStyle(color: muted)))),
                 ...items.map((item) {
-                  final data = item as Map<String, dynamic>;
+                  final data = item;
                   final title = data['Title'] ?? data['CourseName'] ?? 'Item';
                   final detail = widget.type == 'tasks'
                       ? '${data['Description'] ?? ''}\nDeadline: ${formatDate(data['Deadline'])} - ${statusLabel(data['Status'])}'
@@ -2082,6 +2149,7 @@ class _DataListState extends State<DataList> {
               child: FloatingActionButton.extended(
                   onPressed: actionInProgress ? null : () => _edit(),
                   backgroundColor: teal,
+                  foregroundColor: Colors.white,
                   icon: const Icon(Icons.add),
                   label: Text(widget.type == 'schedules'
                       ? 'Jadwal'

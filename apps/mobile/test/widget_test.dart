@@ -17,6 +17,69 @@ void main() {
     expect(find.byType(StudyMateApp), findsOneWidget);
   });
 
+  testWidgets('add buttons use white foreground for each data type',
+      (WidgetTester tester) async {
+    final client = ApiClient();
+    for (final (type, label) in [
+      ('schedules', 'Jadwal'),
+      ('tasks', 'Tugas'),
+      ('notes', 'Catatan'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: DataList(client: client, type: type)),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byWidgetPredicate((widget) =>
+            widget is FloatingActionButton &&
+            widget.foregroundColor == Colors.white),
+        findsOneWidget,
+      );
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('past schedules are hidden while upcoming days remain visible',
+      (WidgetTester tester) async {
+    const weekdays = [
+      'Minggu',
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+    ];
+    final now = DateTime.now();
+    final today = weekdays[now.weekday % 7];
+    final tomorrow = weekdays[(now.weekday + 1) % 7];
+    final client = ApiClient();
+    client.localData['schedules']!.addAll([
+      {
+        'Id': 'past',
+        'CourseName': 'Kelas selesai',
+        'Day': today,
+        'EndTime':
+            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+      },
+      {
+        'Id': 'upcoming',
+        'CourseName': 'Kelas besok',
+        'Day': tomorrow,
+        'EndTime': '09:00',
+      },
+    ]);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'schedules')),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kelas selesai'), findsNothing);
+    expect(find.text('Kelas besok'), findsOneWidget);
+  });
+
   testWidgets('login fields remain reachable when the keyboard is open',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(400, 800);
@@ -84,35 +147,46 @@ void main() {
     expect(find.text('Bab satu dan dua'), findsOneWidget);
   });
 
-  testWidgets('task details explain completed and pending status',
+  testWidgets('finishing a task marks it done and hides it from the task tab',
       (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
     final client = ApiClient();
-    client.localData['tasks']!.addAll([
-      {
-        'Id': 'done-task',
-        'Title': 'Tugas selesai',
-        'Description': 'Sudah dikumpulkan',
-        'Deadline': '2026-10-20T00:00:00.000Z',
-        'Status': 'DONE',
-      },
-      {
-        'Id': 'pending-task',
-        'Title': 'Tugas tertunda',
-        'Description': 'Belum mulai',
-        'Deadline': '2026-10-21T00:00:00.000Z',
-        'Status': 'TODO',
-      },
-    ]);
+    client.localData['tasks']!.add({
+      'Id': 'task-to-finish',
+      'Title': 'Tugas selesai',
+      'Description': 'Kumpulkan laporan',
+      'Deadline': '2026-10-20T00:00:00.000Z',
+      'Status': 'TODO',
+    });
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: DataList(client: client, type: 'tasks')),
     ));
     await tester.pumpAndSettle();
-
     await tester.tap(find.text('Tugas selesai'));
     await tester.pumpAndSettle();
-    expect(find.text('Tugas sudah dikerjakan'), findsOneWidget);
-    await tester.tap(find.byTooltip('Tutup'));
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+
+    expect(client.localData['tasks']!.single['Status'], 'DONE');
+    expect(find.text('Tugas selesai'), findsNothing);
+    expect(find.text('Tugas berhasil diselesaikan.'), findsOneWidget);
+  });
+
+  testWidgets('task details explain pending status',
+      (WidgetTester tester) async {
+    final client = ApiClient();
+    client.localData['tasks']!.add({
+      'Id': 'pending-task',
+      'Title': 'Tugas tertunda',
+      'Description': 'Belum mulai',
+      'Deadline': '2026-10-21T00:00:00.000Z',
+      'Status': 'TODO',
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'tasks')),
+    ));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tugas tertunda'));

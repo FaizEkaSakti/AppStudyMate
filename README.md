@@ -21,6 +21,15 @@ docker-compose.yml
 4. **Daftar dan masuk akun.** Mahasiswa mengirim nama, NIM, email, dan password; nama/NIM dirapikan dan email disimpan dalam huruf kecil. Input tidak memenuhi batas minimum atau format email ditolak.
 5. **Pantau dashboard.** Dashboard menghitung tugas selesai, pending, dan overdue secara terpisah; hanya jadwal hari ini yang ditampilkan; tugas mendatang yang belum selesai diurutkan berdasarkan deadline dan dibatasi lima item dalam 14 hari.
 
+## Risiko Keamanan yang Diidentifikasi: Log
+
+**Risiko:** log diagnostik aplikasi dapat membuka informasi operasional jika log perangkat diakses atau dibagikan kepada pihak yang tidak berwenang.
+
+- **Fitur:** pencatatan diagnostik Flutter melalui [`AppLogger`](./apps/mobile/lib/app_logger.dart), yang menggunakan `dart:developer`.
+- **Pemicu:** aplikasi dimulai, sesi dipulihkan, autentikasi berhasil, permintaan API berhasil atau gagal, serta terjadi kegagalan pada dashboard, perubahan data, profil, atau sinkronisasi notifikasi.
+- **Data atau akses yang terpapar:** nama event, kelompok endpoint (misalnya `auth`, `tasks`, atau `schedules`), metode dan status HTTP, durasi permintaan, jenis backend, status autentikasi, jenis exception, serta stack trace. Informasi tersebut dapat mengungkap pola penggunaan dan alur internal aplikasi apabila log dibaca melalui alat debugging perangkat atau ikut tersebar saat log dibagikan. Logger saat ini tidak mencatat password atau token autentikasi mentah.
+- **Mitigasi:** jangan memasukkan data pribadi, password, atau token ke konteks log; batasi akses dan penyimpanan log; dan hapus atau samarkan informasi diagnostik sebelum log dibagikan.
+
 ## Unit tests
 
 Test aturan bisnis MVP API berada di `apps/api/src/routes/`:
@@ -169,4 +178,5 @@ https://github.com/FaizEkaSakti/AppStudyMate/issues/10
 Tugas p11
 https://docs.google.com/document/d/1GiXT_oTEME7KoX6Qz9pes0pZQ2WS7bhDS10CJkxrmLA/edit?usp=sharing
 
+Tugas p12
 
