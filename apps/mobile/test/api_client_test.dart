@@ -100,6 +100,33 @@ void main() {
     );
   });
 
+  test('local account list does not restore an active session after logout',
+      () async {
+    final account = {
+      'Id': 'local-user',
+      'Name': 'Ani',
+      'Email': 'ani@example.com',
+      'Nim': '123456',
+      'Password': 'password',
+    };
+    SharedPreferences.setMockInitialValues({
+      'local_users': jsonEncode([account]),
+    });
+    final client = ApiClient()..firebaseDisabled = true;
+
+    await client.init();
+
+    expect(client.localUser, isNull);
+    expect(client.localUsers, [account]);
+
+    final result = await client.request('/auth/login', method: 'POST', body: {
+      'Email': account['Email'],
+      'Password': account['Password'],
+    });
+    expect(
+        (result['User'] as Map<String, dynamic>)['Email'], 'ani@example.com');
+  });
+
   test('profile repository updates the authenticated profile endpoint',
       () async {
     final requests = <http.Request>[];

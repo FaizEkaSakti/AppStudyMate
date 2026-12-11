@@ -146,7 +146,7 @@ class ApiClient {
 
   Future<void> init() async {
     if (apiEnabled) return;
-    if (!firebaseConfigProvided) {
+    if (!firebaseConfigProvided || firebaseDisabled) {
       await _loadLocalData();
       return;
     }
@@ -175,12 +175,12 @@ class ApiClient {
 
   Future<void> _loadLocalData() async {
     final preferences = await SharedPreferences.getInstance();
+    localUser = null;
     final savedUsers = preferences.getString('local_users');
     if (savedUsers != null) {
       localUsers = (jsonDecode(savedUsers) as List)
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
-      localUser = localUsers.isEmpty ? null : localUsers.last;
     }
     final savedUser = preferences.getString('local_user');
     if (savedUser != null) {
