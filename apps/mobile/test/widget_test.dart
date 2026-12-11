@@ -214,6 +214,32 @@ void main() {
     expect(find.text('Pilih tenggat tugas terlebih dahulu.'), findsOneWidget);
   });
 
+  testWidgets(
+      'new task deadline picker starts at today and disallows past dates',
+      (WidgetTester tester) async {
+    final client = ApiClient();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'tasks')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih tanggal'));
+    await tester.pumpAndSettle();
+
+    final picker = tester.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    final today = DateUtils.dateOnly(DateTime.now());
+    expect(DateUtils.dateOnly(picker.firstDate), today);
+    final initialDate = picker.initialDate;
+    expect(initialDate, isNotNull);
+    if (initialDate != null) {
+      expect(DateUtils.dateOnly(initialDate), today);
+    }
+  });
+
   testWidgets('task list can search and filter completed tasks',
       (WidgetTester tester) async {
     final client = ApiClient();

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_logger.dart';
 import 'dashboard_data.dart';
+import 'deadline_validation.dart';
 import 'error_message.dart';
 import 'profile_form.dart';
 import 'profile_repository.dart';
@@ -2331,10 +2332,16 @@ class _ItemFormState extends State<ItemForm> {
   }
 
   Future<void> pickDeadline() async {
+    final today = localDateOnly(DateTime.now());
+    final selectedDeadline = deadline;
+    final initialDate = selectedDeadline != null &&
+            !isDeadlineBeforeToday(selectedDeadline, today)
+        ? localDateOnly(selectedDeadline)
+        : today;
     final picked = await showDatePicker(
         context: context,
-        initialDate: deadline ?? DateTime.now(),
-        firstDate: DateTime.now().subtract(const Duration(days: 365)),
+        initialDate: initialDate,
+        firstDate: today,
         lastDate: DateTime.now().add(const Duration(days: 3650)));
     if (picked != null) setState(() => deadline = picked);
   }
@@ -2382,6 +2389,16 @@ class _ItemFormState extends State<ItemForm> {
     if (widget.type == 'tasks' && deadline == null) {
       setState(() => formError = 'Pilih tenggat tugas terlebih dahulu.');
       return;
+    }
+    if (widget.type == 'tasks' &&
+        isDeadlineBeforeToday(deadline!, DateTime.now())) {
+      final originalDeadline =
+          DateTime.tryParse(widget.item?['Deadline']?.toString() ?? '');
+      if (originalDeadline == null ||
+          !isSameLocalDate(deadline!, originalDeadline)) {
+        setState(() => formError = 'Tenggat tugas tidak boleh di masa lalu.');
+        return;
+      }
     }
 
     final item = {

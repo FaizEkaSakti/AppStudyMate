@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TaskStatus } from "@app-studymate/shared";
-import { taskQuerySchema, taskSchema } from "./tasks.js";
+import { taskCreateSchema, taskQuerySchema, taskSchema } from "./tasks.js";
 
 test("task input trims titles and applies defaults", () => {
   const task = taskSchema.parse({
@@ -23,6 +23,23 @@ test("task input rejects blank titles, invalid deadlines, and statuses", () => {
   assert.equal(taskSchema.safeParse({ ...validTask, Title: "   " }).success, false);
   assert.equal(taskSchema.safeParse({ ...validTask, Deadline: "bukan tanggal" }).success, false);
   assert.equal(taskSchema.safeParse({ ...validTask, Status: "BLOCKED" }).success, false);
+});
+
+test("task creation rejects past deadlines but accepts today", () => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const input = { Title: "Belajar", Description: "" };
+
+  assert.equal(
+    taskCreateSchema.safeParse({ ...input, Deadline: yesterday }).success,
+    false,
+  );
+  assert.equal(
+    taskCreateSchema.safeParse({ ...input, Deadline: today }).success,
+    true,
+  );
 });
 
 test("task input accepts each supported workflow status and parses its deadline", () => {
