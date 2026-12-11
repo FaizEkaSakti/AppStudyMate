@@ -165,7 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tugas selesai'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Selesai'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Selesai'));
     await tester.pumpAndSettle();
 
     expect(client.localData['tasks']!.single['Status'], 'DONE');
@@ -192,6 +192,64 @@ void main() {
     await tester.tap(find.text('Tugas tertunda'));
     await tester.pumpAndSettle();
     expect(find.text('Tugas belum dikerjakan'), findsOneWidget);
+  });
+
+  testWidgets('task form requires a deadline before saving',
+      (WidgetTester tester) async {
+    final client = ApiClient();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'tasks')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, 'Judul'), 'Laporan');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Deskripsi'), 'Bab satu');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pilih tenggat tugas terlebih dahulu.'), findsOneWidget);
+  });
+
+  testWidgets('task list can search and filter completed tasks',
+      (WidgetTester tester) async {
+    final client = ApiClient();
+    client.localData['tasks']!.addAll([
+      {
+        'Id': 'active-task',
+        'Title': 'Matematika diskrit',
+        'Description': 'Kerjakan latihan',
+        'Deadline': '2026-10-20T00:00:00.000Z',
+        'Status': 'TODO',
+      },
+      {
+        'Id': 'done-task',
+        'Title': 'Resume sejarah',
+        'Description': 'Sudah dikumpulkan',
+        'Deadline': '2026-10-19T00:00:00.000Z',
+        'Status': 'DONE',
+      },
+    ]);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'tasks')),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'matematika');
+    await tester.pumpAndSettle();
+    expect(find.text('Matematika diskrit'), findsOneWidget);
+    expect(find.text('Resume sejarah'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.clear));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Matematika diskrit'), findsNothing);
+    expect(find.text('Resume sejarah'), findsOneWidget);
   });
 
   testWidgets('schedule popup menu opens schedule details',

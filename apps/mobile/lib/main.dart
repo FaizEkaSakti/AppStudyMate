@@ -1589,6 +1589,9 @@ class DataList extends StatefulWidget {
 
 class _DataListState extends State<DataList> {
   late Future<List<dynamic>> future;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _taskStatusFilter = 'ACTIVE';
   bool actionInProgress = false;
   Timer? _scheduleRefreshTimer;
 
@@ -1606,6 +1609,7 @@ class _DataListState extends State<DataList> {
   @override
   void dispose() {
     _scheduleRefreshTimer?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -2008,20 +2012,21 @@ class _DataListState extends State<DataList> {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      if (isTask) unawaited(_completeTask(item));
-                    },
-                    icon: const Icon(Icons.check, size: 18),
-                    label: const Text('Selesai'),
+              if (isTask)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        unawaited(_completeTask(item));
+                      },
+                      icon: const Icon(Icons.check, size: 18),
+                      label: const Text('Selesai'),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -2071,21 +2076,73 @@ class _DataListState extends State<DataList> {
         }
         final loadedItems = snapshot.data ?? [];
         final now = DateTime.now();
-        final items = loadedItems
-            .cast<Map<String, dynamic>>()
-            .where((item) => switch (widget.type) {
-                  'schedules' => isScheduleVisible(item, now),
-                  'tasks' => item['Status'] != 'DONE',
-                  _ => true,
-                })
-            .toList();
+        final items = loadedItems.cast<Map<String, dynamic>>().where((item) {
+          if (widget.type == 'schedules' && !isScheduleVisible(item, now)) {
+            return false;
+          }
+          if (widget.type == 'tasks') {
+            final status = item['Status']?.toString() ?? 'TODO';
+            if (_taskStatusFilter == 'ACTIVE' && status == 'DONE') {
+              return false;
+            }
+            if (_taskStatusFilter == 'DONE' && status != 'DONE') {
+              return false;
+            }
+          }
+          if (_searchQuery.isEmpty) return true;
+          final searchable = switch (widget.type) {
+            'tasks' => '${item['Title'] ?? ''} ${item['Description'] ?? ''}',
+            'schedules' =>
+              '${item['CourseName'] ?? ''} ${item['Lecturer'] ?? ''} ${item['Room'] ?? ''}',
+            _ => '${item['Title'] ?? ''} ${item['Content'] ?? ''}',
+          };
+          return searchable.toLowerCase().contains(_searchQuery.toLowerCase());
+        }).toList();
         return Stack(children: [
           ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
               children: [
+                TextField(
+                  controller: _searchController,
+                  onChanged: (value) =>
+                      setState(() => _searchQuery = value.trim()),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: widget.type == 'tasks'
+                        ? 'Cari judul atau deskripsi tugas'
+                        : widget.type == 'schedules'
+                            ? 'Cari mata kuliah, dosen, atau ruang'
+                            : 'Cari judul atau isi catatan',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                            icon: const Icon(Icons.clear),
+                          ),
+                  ),
+                ),
+                if (widget.type == 'tasks') ...[
+                  const SizedBox(height: 12),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'ALL', label: Text('Semua')),
+                      ButtonSegment(value: 'ACTIVE', label: Text('Aktif')),
+                      ButtonSegment(value: 'DONE', label: Text('Selesai')),
+                    ],
+                    selected: {_taskStatusFilter},
+                    onSelectionChanged: (selection) =>
+                        setState(() => _taskStatusFilter = selection.first),
+                  ),
+                ],
+                const SizedBox(height: 12),
                 if (items.isEmpty)
                   const Padding(
-                      padding: EdgeInsets.only(top: 60),
+                      padding: EdgeInsets.only(top: 48),
                       child: Center(
                           child: Text('Belum ada data',
                               style: TextStyle(color: muted)))),
@@ -2322,6 +2379,10 @@ class _ItemFormState extends State<ItemForm> {
         return;
       }
     }
+    if (widget.type == 'tasks' && deadline == null) {
+      setState(() => formError = 'Pilih tenggat tugas terlebih dahulu.');
+      return;
+    }
 
     final item = {
       for (final entry in fields.entries) entry.key: entry.value.text.trim(),
@@ -2335,7 +2396,7 @@ class _ItemFormState extends State<ItemForm> {
     }
     if (widget.type == 'tasks') {
       item['Status'] = status;
-      item['Deadline'] = (deadline ?? DateTime.now()).toIso8601String();
+      item['Deadline'] = deadline!.toIso8601String();
     }
     Navigator.pop(context, item);
   }

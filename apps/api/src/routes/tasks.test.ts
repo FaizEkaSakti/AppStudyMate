@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TaskStatus } from "@app-studymate/shared";
-import { taskSchema } from "./tasks.js";
+import { taskQuerySchema, taskSchema } from "./tasks.js";
 
 test("task input trims titles and applies defaults", () => {
   const task = taskSchema.parse({
@@ -36,4 +36,9 @@ test("task input accepts each supported workflow status and parses its deadline"
     assert.equal(task.Status, Status);
     assert.ok(task.Deadline instanceof Date);
   }
+});
+
+test("task query rejects invalid status and reversed date filters", () => {
+  assert.equal(taskQuerySchema.safeParse({ Status: "BLOCKED" }).success, false);
+  assert.equal(taskQuerySchema.safeParse({ From: "2026-10-20", To: "2026-10-10" }).success, false);
 });

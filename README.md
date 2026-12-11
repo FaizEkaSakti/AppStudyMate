@@ -178,5 +178,6 @@ https://github.com/FaizEkaSakti/AppStudyMate/issues/10
 Tugas p11
 https://docs.google.com/document/d/1GiXT_oTEME7KoX6Qz9pes0pZQ2WS7bhDS10CJkxrmLA/edit?usp=sharing
 
-Tugas p12
+Tugas p13
+https://docs.google.com/document/d/1ZW8rbxM-1XNrm3xTAP1Ov8IPcyIajt5bFSKJXP6gbrA/edit?usp=sharing
 
