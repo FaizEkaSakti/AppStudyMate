@@ -41,6 +41,10 @@ Test aturan bisnis MVP API berada di `apps/api/src/routes/`:
 `dashboard.test.ts`. Test mobile berada di `apps/mobile/test/`, termasuk
 `dashboard_data_test.dart`.
 
+Script API otomatis membangun `packages/shared` sebelum menjalankan API dalam
+mode dev, build, test, atau start. Jalankan perintah workspace dari root repo
+agar npm dapat menemukan seluruh workspace.
+
 Jalankan semua unit test dari root repository:
 
 ```sh

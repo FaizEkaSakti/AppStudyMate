@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace @app-studymate/shared && npm run build --workspace @app-studymate/api",
+    "build": "npm run build --workspace @app-studymate/api",
     "dev:api": "npm run dev --workspace @app-studymate/api",
     "db:migrate": "npm run prisma:migrate --workspace @app-studymate/api",
     "db:seed": "npm run prisma:seed --workspace @app-studymate/api"

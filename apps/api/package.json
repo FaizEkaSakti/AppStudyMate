@@ -4,9 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "npm run build --workspace @app-studymate/shared",
     "build": "tsc -p tsconfig.json",
+    "pretest": "npm run build --workspace @app-studymate/shared",
     "test": "tsx --test src/routes/*.test.ts",
+    "predev": "npm run build --workspace @app-studymate/shared",
     "dev": "tsx watch src/server.ts",
+    "prestart": "npm run build",
     "start": "node dist/server.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
