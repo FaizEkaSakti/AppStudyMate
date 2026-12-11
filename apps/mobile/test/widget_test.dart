@@ -285,6 +285,80 @@ void main() {
     expect(find.text('Resume sejarah'), findsOneWidget);
   });
 
+  testWidgets('task search, status, and deadline range filters combine',
+      (WidgetTester tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final tomorrow = today.add(const Duration(days: 1));
+    final client = ApiClient();
+    client.localData['tasks']!.addAll([
+      {
+        'Id': 'done-today',
+        'Title': 'Matematika diskrit',
+        'Description': 'Latihan aljabar',
+        'Deadline': today.toIso8601String(),
+        'Status': 'DONE',
+      },
+      {
+        'Id': 'active-today',
+        'Title': 'Latihan matematika',
+        'Description': 'Latihan aljabar',
+        'Deadline': today.toIso8601String(),
+        'Status': 'TODO',
+      },
+      {
+        'Id': 'done-tomorrow',
+        'Title': 'Matematika besok',
+        'Description': 'Latihan aljabar',
+        'Deadline': tomorrow.toIso8601String(),
+        'Status': 'DONE',
+      },
+      {
+        'Id': 'done-unmatched',
+        'Title': 'Resume sejarah',
+        'Description': 'Perang dunia',
+        'Deadline': today.toIso8601String(),
+        'Status': 'DONE',
+      },
+    ]);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'tasks')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(SegmentedButton<String>),
+      matching: find.text('Selesai'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'aljabar');
+    await tester.pumpAndSettle();
+
+    Future<void> chooseDate(String buttonLabel) async {
+      await tester.tap(find.text(buttonLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(today.day.toString()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await chooseDate('Dari tenggat');
+    await chooseDate('Sampai tenggat');
+
+    expect(find.text('Matematika diskrit'), findsOneWidget);
+    expect(find.text('Latihan matematika'), findsNothing);
+    expect(find.text('Matematika besok'), findsNothing);
+    expect(find.text('Resume sejarah'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'tidak ada');
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada data yang cocok dengan pencarian/filter.'),
+        findsOneWidget);
+    await tester.tap(find.text('Hapus pencarian dan filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Latihan matematika'), findsOneWidget);
+  });
+
   testWidgets('schedule popup menu opens schedule details',
       (WidgetTester tester) async {
     final client = ApiClient();

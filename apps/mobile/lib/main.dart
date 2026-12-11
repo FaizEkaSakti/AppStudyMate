@@ -1598,6 +1598,8 @@ class _DataListState extends State<DataList> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   String _taskStatusFilter = 'ACTIVE';
+  DateTime? _deadlineFrom;
+  DateTime? _deadlineTo;
   bool actionInProgress = false;
   Timer? _scheduleRefreshTimer;
 
@@ -1621,6 +1623,49 @@ class _DataListState extends State<DataList> {
 
   void _reload() {
     future = widget.client.list('/${widget.type}');
+  }
+
+  Future<void> _pickDeadlineFilter({required bool isStart}) async {
+    final earliestDate = DateTime(2000);
+    final latestDate = DateTime(2100, 12, 31);
+    final firstDate = isStart ? earliestDate : _deadlineFrom ?? earliestDate;
+    final lastDate = isStart ? _deadlineTo ?? latestDate : latestDate;
+    final selectedDate = isStart
+        ? _deadlineFrom ?? _deadlineTo ?? DateTime.now()
+        : _deadlineTo ?? _deadlineFrom ?? DateTime.now();
+    final normalizedDate = localDateOnly(selectedDate);
+    final initialDate = normalizedDate.isBefore(firstDate)
+        ? firstDate
+        : normalizedDate.isAfter(lastDate)
+            ? lastDate
+            : normalizedDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: isStart
+          ? 'Pilih tanggal mulai tenggat'
+          : 'Pilih tanggal akhir tenggat',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        _deadlineFrom = localDateOnly(picked);
+      } else {
+        _deadlineTo = localDateOnly(picked);
+      }
+    });
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _taskStatusFilter = 'ACTIVE';
+      _deadlineFrom = null;
+      _deadlineTo = null;
+    });
   }
 
   Future<void> _performAction(
@@ -2097,6 +2142,18 @@ class _DataListState extends State<DataList> {
             if (_taskStatusFilter == 'DONE' && status != 'DONE') {
               return false;
             }
+            if (_deadlineFrom != null || _deadlineTo != null) {
+              final parsedDeadline =
+                  DateTime.tryParse(item['Deadline']?.toString() ?? '');
+              if (parsedDeadline == null) return false;
+              final deadline = localDateOnly(parsedDeadline);
+              if (_deadlineFrom != null && deadline.isBefore(_deadlineFrom!)) {
+                return false;
+              }
+              if (_deadlineTo != null && deadline.isAfter(_deadlineTo!)) {
+                return false;
+              }
+            }
           }
           if (_searchQuery.isEmpty) return true;
           final searchable = switch (widget.type) {
@@ -2107,6 +2164,11 @@ class _DataListState extends State<DataList> {
           };
           return searchable.toLowerCase().contains(_searchQuery.toLowerCase());
         }).toList();
+        final hasActiveFilters = _searchQuery.isNotEmpty ||
+            (widget.type == 'tasks' &&
+                (_taskStatusFilter != 'ACTIVE' ||
+                    _deadlineFrom != null ||
+                    _deadlineTo != null));
         return Stack(children: [
           ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
@@ -2147,14 +2209,60 @@ class _DataListState extends State<DataList> {
                     onSelectionChanged: (selection) =>
                         setState(() => _taskStatusFilter = selection.first),
                   ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _pickDeadlineFilter(isStart: true),
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: Text(_deadlineFrom == null
+                            ? 'Dari tenggat'
+                            : 'Dari ${formatDate(_deadlineFrom)}'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _pickDeadlineFilter(isStart: false),
+                        icon: const Icon(Icons.event_outlined),
+                        label: Text(_deadlineTo == null
+                            ? 'Sampai tenggat'
+                            : 'Sampai ${formatDate(_deadlineTo)}'),
+                      ),
+                      if (_deadlineFrom != null || _deadlineTo != null)
+                        TextButton.icon(
+                          onPressed: () => setState(() {
+                            _deadlineFrom = null;
+                            _deadlineTo = null;
+                          }),
+                          icon: const Icon(Icons.clear),
+                          label: const Text('Hapus rentang'),
+                        ),
+                    ],
+                  ),
                 ],
                 const SizedBox(height: 12),
                 if (items.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.only(top: 48),
-                      child: Center(
-                          child: Text('Belum ada data',
-                              style: TextStyle(color: muted)))),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 48),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Text(
+                            loadedItems.isEmpty && !hasActiveFilters
+                                ? 'Belum ada data'
+                                : 'Tidak ada data yang cocok dengan pencarian/filter.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: muted),
+                          ),
+                          if (hasActiveFilters)
+                            TextButton(
+                              onPressed: _clearFilters,
+                              child: const Text('Hapus pencarian dan filter'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ...items.map((item) {
                   final data = item;
                   final title = data['Title'] ?? data['CourseName'] ?? 'Item';
