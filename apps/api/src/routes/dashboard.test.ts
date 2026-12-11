@@ -40,7 +40,7 @@ test("dashboard counts pending and overdue tasks and sorts today's schedules", (
     [
       createTask("overdue", new Date(2026, 9, 13, 12)),
       createTask("completed", new Date(2026, 9, 12), PrismaTaskStatus.DONE),
-      createTask("due-today", new Date(2026, 9, 14, 13)),
+      createTask("due-today", new Date(2026, 9, 14)),
       createTask("outside-window", new Date(2026, 9, 29, 12)),
     ],
     [

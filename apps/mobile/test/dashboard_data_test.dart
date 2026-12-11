@@ -21,7 +21,7 @@ void main() {
         {
           'Id': 'today',
           'Status': 'IN_PROGRESS',
-          'Deadline': DateTime(2026, 10, 14, 15).toIso8601String(),
+          'Deadline': DateTime(2026, 10, 14).toIso8601String(),
         },
       ],
       schedules: [
@@ -41,6 +41,11 @@ void main() {
       'TotalSchedulesToday': 2,
       'TotalNotes': 2,
     });
+    expect(
+      (dashboard['UpcomingTasks'] as List<Map<String, dynamic>>)
+          .map((task) => task['Id']),
+      ['today'],
+    );
     expect(
       (dashboard['TodaySchedules'] as List<Map<String, dynamic>>)
           .map((schedule) => schedule['Id']),

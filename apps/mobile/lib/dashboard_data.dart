@@ -41,7 +41,7 @@ Map<String, dynamic> buildMobileDashboard({
       'TotalPendingTasks': pendingTasks.length,
       'TotalOverdueTasks': pendingTasks.where((task) {
         final deadline = DateTime.tryParse(task['Deadline']?.toString() ?? '');
-        return deadline != null && deadline.isBefore(now);
+        return deadline != null && deadline.isBefore(todayStart);
       }).length,
       'TotalSchedulesToday': todaySchedules.length,
       'TotalNotes': totalNotes,
