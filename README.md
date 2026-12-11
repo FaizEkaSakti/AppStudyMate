@@ -45,25 +45,12 @@ cd apps/mobile
 flutter test
 ```
 
-## CI/CD dan deployment Flutter Web
+## Continuous Integration
 
-Workflow `.github/workflows/firebase-hosting.yml` menjalankan build shared/API,
-test API, test Flutter, dan build Flutter Web pada setiap push dan pull request.
-Deployment ke Firebase Hosting hanya dijalankan setelah semua langkah tersebut
-berhasil pada push ke `main`. Aplikasi memakai Firebase Auth/Firestore; Express
-API dan MySQL tidak di-deploy oleh workflow ini.
-
-Sebelum deployment pertama:
-
-1. Pastikan Firebase project `appstudymate-13de0` dan Firebase Hosting sudah
-   diaktifkan, serta Authentication/Firestore dikonfigurasi untuk aplikasi web.
-2. Buat service-account key yang berwenang men-deploy Firebase Hosting.
-3. Tambahkan isi JSON key sebagai GitHub Actions repository secret bernama
-   `FIREBASE_SERVICE_ACCOUNT_APPSTUDYMATE_13DE0` di **Settings → Secrets and
-   variables → Actions**. Jangan commit atau membagikan key tersebut.
-4. Push perubahan ke branch `main`. Pull request hanya menjalankan validasi;
-   setelah validasi berhasil dan perubahan di-merge/push ke `main`, workflow
-   menerbitkan versi live ke Firebase Hosting.
+Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push
+ke `main`. Workflow memasang dependensi, membangun shared package dan API,
+menjalankan test API dan Flutter, lalu membangun Flutter Web. Workflow ini hanya
+memvalidasi perubahan; deployment ke Firebase Hosting belum dikonfigurasi.
 
 Build Flutter Web lokal:
 
@@ -73,9 +60,7 @@ flutter pub get
 flutter build web --release
 ```
 
-Output lokal berada di `apps/mobile/build/web`. URL live akan tersedia di
-Firebase Hosting setelah project, secret, dan deployment pertama berhasil
-disiapkan.
+Output lokal berada di `apps/mobile/build/web`.
 
 # AppStudyMate
 1. Problem Statement
