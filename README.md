@@ -2,6 +2,10 @@
 
 AppStudyMate membantu mahasiswa mengatur jadwal kuliah, tugas, deadline, dan catatan belajar. Workspace ini berisi REST API Express, MySQL dengan Prisma, serta aplikasi Flutter.
 
+## Lisensi
+
+Proyek ini dilisensikan di bawah MIT. Lihat file [LICENSE](./LICENSE).
+
 ## Struktur
 
 ```text
