@@ -1642,14 +1642,17 @@ class _DataListState extends State<DataList> {
   }
 
   Future<void> _edit([Map<String, dynamic>? item]) async {
-    final result = await showDialog<Map<String, dynamic>>(
+    await showDialog<void>(
       context: context,
-      builder: (_) => ItemForm(type: widget.type, item: item),
-    );
-    if (result == null || !mounted) return;
-    await _performAction(
-      () => widget.client.saveItem(widget.type, result, isNew: item == null),
-      '${_typeLabel()} berhasil ${item == null ? 'ditambahkan' : 'diperbarui'}.',
+      builder: (_) => ItemForm(
+        type: widget.type,
+        item: item,
+        onSave: (result) => _performAction(
+          () =>
+              widget.client.saveItem(widget.type, result, isNew: item == null),
+          '${_typeLabel()} berhasil ${item == null ? 'ditambahkan' : 'diperbarui'}.',
+        ),
+      ),
     );
   }
 
@@ -2286,9 +2289,10 @@ String statusLabel(dynamic value) => switch (value) {
     };
 
 class ItemForm extends StatefulWidget {
-  const ItemForm({required this.type, this.item, super.key});
+  const ItemForm({required this.type, this.item, this.onSave, super.key});
   final String type;
   final Map<String, dynamic>? item;
+  final Future<void> Function(Map<String, dynamic> item)? onSave;
 
   @override
   State<ItemForm> createState() => _ItemFormState();
@@ -2302,6 +2306,7 @@ class _ItemFormState extends State<ItemForm> {
   TimeOfDay? startTime;
   TimeOfDay? endTime;
   String? formError;
+  bool isSaving = false;
 
   @override
   void initState() {
@@ -2366,7 +2371,9 @@ class _ItemFormState extends State<ItemForm> {
     });
   }
 
-  void submit() {
+  Future<void> submit() async {
+    if (isSaving) return;
+
     final hasEmptyField =
         fields.values.any((controller) => controller.text.trim().isEmpty);
     if (hasEmptyField) {
@@ -2415,7 +2422,19 @@ class _ItemFormState extends State<ItemForm> {
       item['Status'] = status;
       item['Deadline'] = deadline!.toIso8601String();
     }
-    Navigator.pop(context, item);
+    final onSave = widget.onSave;
+    if (onSave == null) {
+      Navigator.pop(context, item);
+      return;
+    }
+
+    setState(() => isSaving = true);
+    try {
+      await onSave(item);
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => isSaving = false);
+    }
   }
 
   @override
@@ -2475,7 +2494,7 @@ class _ItemFormState extends State<ItemForm> {
                 ),
                 IconButton(
                   tooltip: 'Tutup',
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: isSaving ? null : () => Navigator.pop(context),
                   icon: const Icon(Icons.close, color: Colors.white),
                 ),
               ]),
@@ -2621,15 +2640,21 @@ class _ItemFormState extends State<ItemForm> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton.icon(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: isSaving ? null : () => Navigator.pop(context),
                     icon: const Icon(Icons.close, size: 17),
                     label: const Text('Batal'),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: submit,
-                    icon: const Icon(Icons.check, size: 18),
-                    label: const Text('Simpan'),
+                    onPressed: isSaving ? null : submit,
+                    icon: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check, size: 18),
+                    label: Text(isSaving ? 'Menyimpan...' : 'Simpan'),
                   ),
                 ],
               ),

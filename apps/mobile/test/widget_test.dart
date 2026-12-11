@@ -5,6 +5,8 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -322,6 +324,52 @@ void main() {
 
     expect(
         find.text('Lengkapi semua informasi terlebih dahulu.'), findsOneWidget);
+  });
+
+  testWidgets('save button is disabled while the save request is pending',
+      (WidgetTester tester) async {
+    final saveCompleter = Completer<void>();
+    var saveCalls = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => ItemForm(
+                type: 'notes',
+                onSave: (_) async {
+                  saveCalls++;
+                  await saveCompleter.future;
+                },
+              ),
+            ),
+            child: const Text('Buka form'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Buka form'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Judul'), 'Catatan');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Isi catatan'), 'Isi');
+    await tester.tap(find.text('Simpan'));
+    await tester.pump();
+
+    final saveButton = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(saveButton.onPressed, isNull);
+    expect(find.text('Menyimpan...'), findsOneWidget);
+    expect(saveCalls, 1);
+
+    await tester.tap(find.text('Menyimpan...'));
+    await tester.pump();
+    expect(saveCalls, 1);
+
+    saveCompleter.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Buka form'), findsOneWidget);
   });
 
   testWidgets('saving an edited task refreshes the list synchronously',
