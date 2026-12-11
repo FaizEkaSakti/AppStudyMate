@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -47,6 +48,18 @@ void main() {
     expect(reminder, tz.TZDateTime(tz.local, 2026, 1, 5, 18));
   });
 
+  test('task reminder keeps the deadline calendar date across timezones', () {
+    final location = tz.getLocation('America/Los_Angeles');
+    final now = tz.TZDateTime(location, 2026, 1, 5, 17);
+
+    final reminder = taskDeadlineReminderTime(
+      now: now,
+      deadline: '2026-01-06T00:00:00.000Z',
+    );
+
+    expect(reminder, tz.TZDateTime(location, 2026, 1, 5, 18));
+  });
+
   test('does not schedule invalid or already-passed task reminders', () {
     final now = tz.TZDateTime(tz.local, 2026, 1, 5, 18);
 
@@ -58,5 +71,15 @@ void main() {
       taskDeadlineReminderTime(now: now, deadline: '2026-01-06'),
       isNull,
     );
+  });
+
+  test(
+      'task deadline reminders default to enabled and retain the saved setting',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+
+    expect(await areTaskDeadlineRemindersEnabled(), isTrue);
+    await setTaskDeadlineRemindersEnabled(false);
+    expect(await areTaskDeadlineRemindersEnabled(), isFalse);
   });
 }

@@ -27,8 +27,10 @@ mengirim permintaan login ke API, bukan Firebase.
 Setelah login di Android, izinkan notifikasi saat diminta. Aplikasi mengirim
 pengingat jadwal kuliah 15 menit sebelum kelas dimulai dan pengingat deadline
 tugas sehari sebelumnya pukul 18.00. Pengingat diperbarui saat jadwal atau tugas
-ditambah, diubah, dihapus, atau tugas ditandai selesai. Jika izin ditolak,
-aktifkan notifikasi AppStudyMate melalui pengaturan Android.
+ditambah, diubah, dihapus, atau tugas ditandai selesai. Pengingat deadline tugas
+dapat diaktifkan atau dimatikan melalui Profil; pengingat jadwal kuliah tetap
+aktif. Jika izin ditolak, aktifkan notifikasi AppStudyMate melalui pengaturan
+Android. Pengingat lokal saat ini hanya didukung di Android.
 
 ## Menjalankan
 

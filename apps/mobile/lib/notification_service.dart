@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -16,25 +17,36 @@ const _weekdays = {
 
 const _notificationChannelId = 'studymate_reminders';
 const _notificationChannelName = 'Pengingat StudyMate';
+const _taskDeadlineRemindersEnabledKey = 'task_deadline_reminders_enabled';
 
 final _notifications = FlutterLocalNotificationsPlugin();
 Future<bool>? _initialization;
 bool _initialized = false;
+bool _timeZonesInitialized = false;
+
+bool get localNotificationsSupported =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+Future<bool> areTaskDeadlineRemindersEnabled() async {
+  final preferences = await SharedPreferences.getInstance();
+  return preferences.getBool(_taskDeadlineRemindersEnabledKey) ?? true;
+}
+
+Future<void> setTaskDeadlineRemindersEnabled(bool enabled) async {
+  final preferences = await SharedPreferences.getInstance();
+  await preferences.setBool(_taskDeadlineRemindersEnabledKey, enabled);
+}
 
 Future<bool> initializeLocalNotifications() {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-    return Future.value(false);
-  }
-  if (_initialized) return Future.value(true);
+  if (!localNotificationsSupported) return Future.value(false);
+  if (_initialized) return _refreshDeviceTimezone().then((_) => true);
   return _initialization ??= _initializeLocalNotifications().whenComplete(() {
     if (!_initialized) _initialization = null;
   });
 }
 
 Future<bool> _initializeLocalNotifications() async {
-  timezone_data.initializeTimeZones();
-  final timezoneInfo = await FlutterTimezone.getLocalTimezone();
-  tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+  await _refreshDeviceTimezone();
   await _notifications.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('ic_launcher'),
@@ -44,17 +56,27 @@ Future<bool> _initializeLocalNotifications() async {
   return true;
 }
 
-Future<void> requestLocalNotificationPermission() async {
-  if (!await initializeLocalNotifications()) return;
-  await _notifications
-      .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>()
-      ?.requestNotificationsPermission();
+Future<void> _refreshDeviceTimezone() async {
+  if (!_timeZonesInitialized) {
+    timezone_data.initializeTimeZones();
+    _timeZonesInitialized = true;
+  }
+  final timezoneInfo = await FlutterTimezone.getLocalTimezone();
+  tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+}
+
+Future<bool> requestLocalNotificationPermission() async {
+  if (!await initializeLocalNotifications()) return false;
+  final androidNotifications =
+      _notifications.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+  return await androidNotifications?.requestNotificationsPermission() ?? false;
 }
 
 Future<void> syncLocalNotifications({
   required List<Map<String, dynamic>> tasks,
   required List<Map<String, dynamic>> schedules,
+  bool taskDeadlineRemindersEnabled = true,
 }) async {
   if (!await initializeLocalNotifications()) return;
 
@@ -90,6 +112,7 @@ Future<void> syncLocalNotifications({
     );
   }
 
+  if (!taskDeadlineRemindersEnabled) return;
   for (final task in tasks) {
     final id = task['Id']?.toString();
     if (id == null || id.isEmpty || task['Status'] == 'DONE') continue;
@@ -163,14 +186,16 @@ tz.TZDateTime? taskDeadlineReminderTime({
   required tz.TZDateTime now,
   required String? deadline,
 }) {
-  final parsedDeadline = DateTime.tryParse(deadline ?? '');
-  if (parsedDeadline == null) return null;
-  final localDeadline = tz.TZDateTime.from(parsedDeadline, now.location);
+  final deadlineValue = deadline?.trim();
+  if (deadlineValue == null || deadlineValue.length < 10) return null;
+  if (DateTime.tryParse(deadlineValue) == null) return null;
+  final parsedDate = DateTime.tryParse(deadlineValue.substring(0, 10));
+  if (parsedDate == null) return null;
   final reminderAt = tz.TZDateTime(
     now.location,
-    localDeadline.year,
-    localDeadline.month,
-    localDeadline.day - 1,
+    parsedDate.year,
+    parsedDate.month,
+    parsedDate.day - 1,
     18,
   );
   return reminderAt.isAfter(now) ? reminderAt : null;

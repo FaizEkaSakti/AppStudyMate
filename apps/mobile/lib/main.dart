@@ -491,20 +491,38 @@ class ApiClient {
   }
 }
 
-Future<void> _syncNotifications(
+Future<bool> _syncNotifications(
   ApiClient client, {
   bool requestPermission = false,
 }) async {
   try {
-    if (!await initializeLocalNotifications()) return;
+    if (!await initializeLocalNotifications()) return false;
+    final taskDeadlineRemindersEnabled =
+        await areTaskDeadlineRemindersEnabled();
     if (requestPermission) await requestLocalNotificationPermission();
     final tasks = (await client.list('/tasks')).cast<Map<String, dynamic>>();
     final schedules =
         (await client.list('/schedules')).cast<Map<String, dynamic>>();
-    await syncLocalNotifications(tasks: tasks, schedules: schedules);
+    await syncLocalNotifications(
+      tasks: tasks,
+      schedules: schedules,
+      taskDeadlineRemindersEnabled: taskDeadlineRemindersEnabled,
+    );
+    return true;
   } on Exception catch (error, stackTrace) {
     AppLogger.error('notification_sync_failed', error, stackTrace);
+    return false;
   }
+}
+
+void _queueNotificationSync(
+  ApiClient client, {
+  bool requestPermission = false,
+}) {
+  unawaited(
+    _syncNotifications(client, requestPermission: requestPermission)
+        .then<void>((_) {}),
+  );
 }
 
 Future<void> _clearNotifications() async {
@@ -578,7 +596,7 @@ class _SessionGateState extends State<SessionGate> {
     }
     if (mounted) setState(() => loading = false);
     if (user != null) {
-      unawaited(_syncNotifications(client, requestPermission: true));
+      _queueNotificationSync(client, requestPermission: true);
     }
   }
 
@@ -600,7 +618,7 @@ class _SessionGateState extends State<SessionGate> {
     AppLogger.info('authentication_succeeded',
         context: {'action': register ? 'register' : 'login'});
     if (mounted) setState(() {});
-    unawaited(_syncNotifications(client, requestPermission: true));
+    _queueNotificationSync(client, requestPermission: true);
   }
 
   @override
@@ -643,6 +661,18 @@ class _SessionGateState extends State<SessionGate> {
     return HomePage(
         client: client,
         user: user!,
+        onTaskDeadlineRemindersChanged: (enabled) async {
+          if (enabled && !await requestLocalNotificationPermission()) {
+            return false;
+          }
+          final previousValue = await areTaskDeadlineRemindersEnabled();
+          await setTaskDeadlineRemindersEnabled(enabled);
+          if (!await _syncNotifications(client)) {
+            await setTaskDeadlineRemindersEnabled(previousValue);
+            throw Exception('Pengingat deadline tugas gagal diperbarui.');
+          }
+          return true;
+        },
         onUserUpdated: (updatedUser) async {
           final preferences = await SharedPreferences.getInstance();
           await preferences.setString(_userStorageKey, jsonEncode(updatedUser));
@@ -947,11 +977,13 @@ class HomePage extends StatefulWidget {
   const HomePage(
       {required this.client,
       required this.user,
+      required this.onTaskDeadlineRemindersChanged,
       required this.onUserUpdated,
       required this.onLogout,
       super.key});
   final ApiClient client;
   final Map<String, dynamic> user;
+  final Future<bool> Function(bool enabled) onTaskDeadlineRemindersChanged;
   final Future<void> Function(Map<String, dynamic> user) onUserUpdated;
   final VoidCallback onLogout;
 
@@ -1005,6 +1037,8 @@ class _HomePageState extends State<HomePage> {
                   repository: ProfileRepository(request: widget.client.request),
                   canEditEmail: widget.client.apiEnabled,
                   onUserSaved: widget.onUserUpdated,
+                  onTaskDeadlineRemindersChanged:
+                      widget.onTaskDeadlineRemindersChanged,
                   onLogout: widget.onLogout,
                 ),
               ],
@@ -1686,7 +1720,7 @@ class _DataListState extends State<DataList> {
       setState(_reload);
       _showMessage(successMessage);
       if (widget.type == 'tasks' || widget.type == 'schedules') {
-        unawaited(_syncNotifications(widget.client));
+        _queueNotificationSync(widget.client);
       }
     }
   }
