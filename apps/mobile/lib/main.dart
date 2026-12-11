@@ -127,19 +127,24 @@ class ApiClient {
   }
 
   bool get apiEnabled => _apiBaseUrl.trim().isNotEmpty;
+  bool get _hasFirebaseAndroidAppId =>
+      firebaseAndroidAppId.startsWith('1:') &&
+      firebaseAndroidAppId.contains(':android:');
   bool get firebaseConfigProvided =>
-      firebaseApiKey.isNotEmpty ||
-      firebaseAppId.isNotEmpty ||
-      firebaseProjectId.isNotEmpty;
+      firebaseApiKey.isNotEmpty &&
+      firebaseProjectId.isNotEmpty &&
+      (kIsWeb
+          ? firebaseAppId.isNotEmpty
+          : defaultTargetPlatform == TargetPlatform.android &&
+              _hasFirebaseAndroidAppId);
   bool get firebaseReady =>
       !apiEnabled &&
       !firebaseDisabled &&
-      (kIsWeb ||
-          (defaultTargetPlatform == TargetPlatform.android &&
-              firebaseAndroidAppId.startsWith('1:') &&
-              firebaseAndroidAppId.contains(':android:'))) &&
       firebaseApiKey.startsWith('AIza') &&
-      firebaseAppId.startsWith('1:') &&
+      (kIsWeb
+          ? firebaseAppId.startsWith('1:')
+          : defaultTargetPlatform == TargetPlatform.android &&
+              _hasFirebaseAndroidAppId) &&
       firebaseProjectId.isNotEmpty &&
       !firebaseProjectId.contains('PROJECT_ID') &&
       !firebaseProjectId.contains('nama-project');

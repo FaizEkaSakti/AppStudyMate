@@ -15,6 +15,10 @@ flutter pub get
 flutter run --dart-define=FIREBASE_ANDROID_APP_ID=1:PROJECT_NUMBER:android:APP_ID
 ```
 
+Ganti placeholder dengan Android App ID yang valid dari Firebase Console.
+Jika App ID Android tidak diberikan, aplikasi tetap dapat dibuka dalam mode
+lokal; data lokal tidak disinkronkan ke Firebase.
+
 Jangan berikan `API_URL` saat memakai Firebase; jika ada, aplikasi akan
 mengirim permintaan login ke API, bukan Firebase.
 

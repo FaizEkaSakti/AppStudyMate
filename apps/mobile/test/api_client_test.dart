@@ -21,6 +21,27 @@ void main() {
         isFalse);
   });
 
+  test('Android without Firebase app id starts in local mode', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    final client = ApiClient(apiBaseUrl: '');
+
+    expect(client.firebaseConfigProvided, isFalse);
+    await client.init();
+
+    final result =
+        await client.request('/auth/register', method: 'POST', body: {
+      'Name': 'Ani',
+      'Email': 'ani@example.com',
+      'Nim': '123456',
+      'Password': 'password',
+    });
+
+    expect(result['Token'], 'local-token');
+    expect(client.localUser?['Email'], 'ani@example.com');
+  });
+
   test('schedule CRUD requests use authenticated REST endpoints', () async {
     final requests = <http.Request>[];
     final client = ApiClient(

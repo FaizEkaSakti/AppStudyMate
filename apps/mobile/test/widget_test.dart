@@ -14,9 +14,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_studymate_mobile/main.dart';
 
 void main() {
-  testWidgets('StudyMate app starts', (WidgetTester tester) async {
+  testWidgets('StudyMate app starts in local mode without Firebase config',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const StudyMateApp());
-    expect(find.byType(StudyMateApp), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.text('Firebase belum siap'), findsNothing);
   });
 
   testWidgets('add buttons use white foreground for each data type',
