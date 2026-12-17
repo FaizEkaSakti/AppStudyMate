@@ -1794,9 +1794,11 @@ class _DataListState extends State<DataList> {
 
   Future<void> _showDetails(Map<String, dynamic> item) async {
     final isTask = widget.type == 'tasks';
-    final title = item[isTask ? 'Title' : 'CourseName']?.toString() ?? '';
+    final isNote = widget.type == 'notes';
+    final title =
+        item[isTask || isNote ? 'Title' : 'CourseName']?.toString() ?? '';
     final isDone = item['Status'] == 'DONE';
-    final isInProgress = item['Status'] == 'IN_PROGRESS';
+    final isInProgress = false;
     final taskInfoTitle = isDone
         ? 'Tugas sudah dikerjakan'
         : isInProgress
@@ -1842,7 +1844,11 @@ class _DataListState extends State<DataList> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      isTask ? 'Detail tugas' : 'Detail jadwal',
+                      isTask
+                          ? 'Detail tugas'
+                          : isNote
+                              ? 'Detail catatan'
+                              : 'Detail jadwal',
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 17,
@@ -2014,6 +2020,37 @@ class _DataListState extends State<DataList> {
                                         false)
                                     ? item['Description'].toString()
                                     : 'Belum ada deskripsi untuk tugas ini.',
+                                style: const TextStyle(
+                                    color: ink, fontSize: 14, height: 1.45),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (isNote) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: cream,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: line),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(children: [
+                                Icon(Icons.notes_rounded,
+                                    color: teal, size: 18),
+                                SizedBox(width: 8),
+                                Text('ISI CATATAN',
+                                    style: TextStyle(
+                                        color: muted,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800)),
+                              ]),
+                              const SizedBox(height: 10),
+                              Text(
+                                item['Content']?.toString() ?? '',
                                 style: const TextStyle(
                                     color: ink, fontSize: 14, height: 1.45),
                               ),
@@ -2314,10 +2351,7 @@ class _DataListState extends State<DataList> {
                                 color: ink, fontWeight: FontWeight.w700)),
                         subtitle: Text(detail.toString(),
                             maxLines: 3, overflow: TextOverflow.ellipsis),
-                        onTap:
-                            widget.type == 'tasks' || widget.type == 'schedules'
-                                ? () => _showDetails(data)
-                                : null,
+                        onTap: () => _showDetails(data),
                         leading: Icon(
                             widget.type == 'tasks'
                                 ? Icons.check_circle_outline
@@ -2325,27 +2359,39 @@ class _DataListState extends State<DataList> {
                                     ? Icons.notes_outlined
                                     : Icons.schedule,
                             color: teal),
-                        trailing: PopupMenuButton<String>(
-                          enabled: !actionInProgress,
-                          onSelected: (action) {
-                            if (action == 'details') {
-                              _showDetails(data);
-                            } else if (action == 'edit') {
-                              _edit(data);
-                            } else {
-                              _delete(data['Id'].toString());
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            if (widget.type == 'tasks' ||
-                                widget.type == 'schedules')
-                              const PopupMenuItem(
-                                  value: 'details',
-                                  child: Text('Lihat detail')),
-                            const PopupMenuItem(
-                                value: 'edit', child: Text('Edit')),
-                            const PopupMenuItem(
-                                value: 'delete', child: Text('Hapus')),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.type == 'tasks' &&
+                                data['Status'] != 'DONE')
+                              FilledButton.icon(
+                                onPressed: actionInProgress
+                                    ? null
+                                    : () => _completeTask(data),
+                                icon: const Icon(Icons.check, size: 16),
+                                label: const Text('Selesai'),
+                              ),
+                            PopupMenuButton<String>(
+                              enabled: !actionInProgress,
+                              onSelected: (action) {
+                                if (action == 'details') {
+                                  _showDetails(data);
+                                } else if (action == 'edit') {
+                                  _edit(data);
+                                } else {
+                                  _delete(data['Id'].toString());
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                const PopupMenuItem(
+                                    value: 'details',
+                                    child: Text('Lihat detail')),
+                                const PopupMenuItem(
+                                    value: 'edit', child: Text('Edit')),
+                                const PopupMenuItem(
+                                    value: 'delete', child: Text('Hapus')),
+                              ],
+                            ),
                           ],
                         ),
                       ));
@@ -2431,7 +2477,7 @@ String formatDate(dynamic value) {
 
 String statusLabel(dynamic value) => switch (value) {
       'DONE' => 'Selesai',
-      'IN_PROGRESS' => 'Dikerjakan',
+      'IN_PROGRESS' => 'Belum dikerjakan',
       _ => 'Belum dikerjakan',
     };
 
@@ -2467,7 +2513,8 @@ class _ItemFormState extends State<ItemForm> {
               : ['Title', 'Content'])
         key: TextEditingController(text: item[key]?.toString() ?? '')
     };
-    status = item['Status']?.toString() ?? 'TODO';
+    final savedStatus = item['Status']?.toString();
+    status = savedStatus == 'DONE' ? 'DONE' : 'TODO';
     deadline = DateTime.tryParse(item['Deadline']?.toString() ?? '');
     final savedDay = item['Day']?.toString();
     selectedDay = _weekdays.contains(savedDay) ? savedDay : null;
@@ -2746,8 +2793,6 @@ class _ItemFormState extends State<ItemForm> {
                         items: const [
                           DropdownMenuItem(
                               value: 'TODO', child: Text('Belum dikerjakan')),
-                          DropdownMenuItem(
-                              value: 'IN_PROGRESS', child: Text('Dikerjakan')),
                           DropdownMenuItem(
                               value: 'DONE', child: Text('Selesai')),
                         ],

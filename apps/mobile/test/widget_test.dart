@@ -149,8 +149,8 @@ void main() {
 
     expect(find.text('Detail tugas'), findsOneWidget);
     expect(find.text('20/10/2026'), findsOneWidget);
-    expect(find.text('Dikerjakan'), findsOneWidget);
-    expect(find.text('Tugas sedang dikerjakan'), findsOneWidget);
+    expect(find.text('Belum dikerjakan'), findsOneWidget);
+    expect(find.text('Tugas belum dikerjakan'), findsOneWidget);
     expect(find.text('Bab satu dan dua'), findsOneWidget);
   });
 
@@ -172,12 +172,39 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tugas selesai'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Selesai'));
+    await tester.tap(find.descendant(
+      of: find.byType(Dialog),
+      matching: find.widgetWithText(FilledButton, 'Selesai'),
+    ));
     await tester.pumpAndSettle();
 
     expect(client.localData['tasks']!.single['Status'], 'DONE');
     expect(find.text('Tugas selesai'), findsNothing);
     expect(find.text('Tugas berhasil diselesaikan.'), findsOneWidget);
+  });
+
+  testWidgets('task list has a direct completion button',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = ApiClient();
+    client.localData['tasks']!.add({
+      'Id': 'task-direct-complete',
+      'Title': 'Tugas cepat selesai',
+      'Description': 'Selesai langsung dari daftar',
+      'Deadline': '2026-10-20T00:00:00.000Z',
+      'Status': 'TODO',
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'tasks')),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Selesai'));
+    await tester.pumpAndSettle();
+
+    expect(client.localData['tasks']!.single['Status'], 'DONE');
+    expect(find.text('Tugas cepat selesai'), findsNothing);
   });
 
   testWidgets('task details explain pending status',
@@ -279,7 +306,10 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.clear));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Selesai'));
+    await tester.tap(find.descendant(
+      of: find.byType(SegmentedButton<String>),
+      matching: find.text('Selesai'),
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Matematika diskrit'), findsNothing);
     expect(find.text('Resume sejarah'), findsOneWidget);
@@ -387,6 +417,32 @@ void main() {
     expect(find.text('Senin'), findsOneWidget);
     expect(find.text('08:00 - 09:30'), findsOneWidget);
     expect(find.text('Lab 1'), findsOneWidget);
+  });
+
+  testWidgets('tapping a note opens its complete content',
+      (WidgetTester tester) async {
+    final client = ApiClient();
+    client.localData['notes']!.add({
+      'Id': 'note-1',
+      'Title': 'Materi otomata',
+      'Content': 'Isi catatan yang panjang dan lengkap.',
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DataList(client: client, type: 'notes')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Materi otomata'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detail catatan'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Isi catatan yang panjang dan lengkap.'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('schedule form guides day and time entry with validation',
